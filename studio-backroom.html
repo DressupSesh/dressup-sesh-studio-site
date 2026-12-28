@@ -98,6 +98,27 @@
 <ul class="daily-report-links"><li><a href="#beta/pushes">Campaign records</a></li><li><a href="https://adsmanager.facebook.com/" rel="noopener noreferrer" target="_blank">Meta Ads Manager ↗</a></li><li><a href="https://ads.tiktok.com/" rel="noopener noreferrer" target="_blank">TikTok Ads Manager ↗</a></li></ul>
 </div></section>
 
+<section class="panel" aria-labelledby="onboarding-email-heading" id="onboarding-email-report">
+  <div class="section-heading">
+    <h2 id="onboarding-email-heading">Onboarding emails</h2>
+    <button id="onboarding-email-refresh" type="button">Refresh email counts</button>
+  </div>
+  <p id="onboarding-email-status" role="status">Owner verification required.</p>
+  <div id="onboarding-email-data" hidden>
+    <div class="table-scroll">
+      <table>
+        <caption>Emails sent in Pacific time</caption>
+        <thead><tr><th scope="col">Reminder</th><th scope="col">Today</th><th scope="col">Last 7 days</th><th scope="col">All time</th></tr></thead>
+        <tbody>
+          <tr data-email-kind="verify_24h"><th scope="row">Verify your email · 24 hours</th><td data-period="today"></td><td data-period="last_7_days"></td><td data-period="total"></td></tr>
+          <tr data-email-kind="first_listing_48h"><th scope="row">Start your first listing · 48 hours</th><td data-period="today"></td><td data-period="last_7_days"></td><td data-period="total"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">Sent counts emails accepted by Resend. Open tracking is off.</p>
+  </div>
+</section>
+
 <section aria-label="Account overview" class="kpis">
 <article class="panel metric"><span>Accounts</span><strong id="accounts-total">—</strong><small id="accounts-new"></small></article>
 <article class="panel metric"><span>Email confirmed</span><strong id="confirmed-total">—</strong><small>Current accounts in this group</small></article>
@@ -205,5 +226,5 @@
 <script src="studio-backroom-auth.js?v=release-20261113"></script><script src="studio-backroom.js?v=release-20261113"></script><script src="studio-backroom-traffic.js?v=release-20261113"></script><script src="studio-backroom-campaigns.js?v=release-20261113"></script>
 <script src="studio-backroom-waitlist.js?v=release-20261113"></script><script src="studio-backroom-finance.js?v=release-20261113"></script><script type="module" src="studio-backroom-prompts.js?v=release-20261113"></script>
 
-<script src="studio-backroom-modules.js?v=release-20261113"></script><script src="studio-backroom-pnl.js?v=release-20261113"></script><script src="studio-backroom-sprint.js?v=release-20261113"></script><script src="studio-backroom-daily-report.js?v=release-20261113"></script><script src="studio-backroom-install.js?v=release-20261113"></script><script src="studio-owner-activity.js?v=20261117-review"></script><script src="/studio-icons.js?v=20261113"></script></body></html>
+<script src="studio-backroom-modules.js?v=release-20261113"></script><script src="studio-backroom-pnl.js?v=release-20261113"></script><script src="studio-backroom-sprint.js?v=release-20261113"></script><script src="studio-backroom-daily-report.js?v=release-20261113"></script><script src="studio-backroom-onboarding.js?v=20261228"></script><script src="studio-backroom-install.js?v=release-20261113"></script><script src="studio-owner-activity.js?v=20261117-review"></script><script src="/studio-icons.js?v=20261113"></script></body></html>
 
