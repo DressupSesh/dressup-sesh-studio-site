@@ -3,7 +3,7 @@ export const GUEST_DELAY=10000;
 export function shouldPrompt({profile,dismissed,seen,standalone}) { return !dismissed && !seen && (profile || !standalone); }
 const get=(store,key)=>{try{return store.getItem(key);}catch{return null;}};
 const put=(store,key,value)=>{try{store.setItem(key,value);}catch{}};
-export async function mountInstallPrompt({client,profilePage=false}) {
+export async function mountInstallPrompt({client,profilePage=false,autoPrompt=true}) {
  const dialog=document.createElement('dialog');dialog.className='install-prompt';dialog.setAttribute('aria-labelledby','install-prompt-title');
  dialog.innerHTML=`<button class="install-close" aria-label="Close app instructions" data-close>×</button><img src="/assets/studio-apple-touch-icon.png" alt=""><h2 id="install-prompt-title">Keep Studio one tap away.</h2><p>Add Studio to your Home Screen so it’s ready for your next listing.</p><div class="install-devices"><button data-device="iphone">iPhone</button><button data-device="android">Android</button><button data-device="desktop">Computer</button></div><ol data-steps></ol><button data-native hidden>Install Studio</button><p>You’ll still need an internet connection. Sign in with the same account. Save finished work before clearing an item.</p><div class="install-actions"><button data-done>Done, don’t show this again</button><button data-problem>Report a problem saving as an app</button><button data-close>Not now</button></div><form data-report hidden><label>What happened? (optional)<textarea maxlength="2000" rows="3" data-details placeholder="Tell us which step didn’t work."></textarea></label><button type="submit">Send problem report</button></form><p role="status" aria-live="polite" data-status></p>`;
  document.body.append(dialog);
@@ -23,7 +23,7 @@ export async function mountInstallPrompt({client,profilePage=false}) {
  async function check(){
   const ticket=++epoch;clearTimeout(timer);
   const {data}=await client.auth.getSession();current=data.session;
-  if(showing)return;
+  if(!autoPrompt||showing)return;
   let dismissed=!!get(storage,doneKey());
   if(current){try{const r=await client.rpc('studio_install_prompt_status');if(!r.error)dismissed ||= !!r.data?.dismissed;}catch{}}
   if(ticket!==epoch || !shouldPrompt({profile:!!current,dismissed,seen:!!get(sessionStore,seenKey()),standalone:standalone()}))return;

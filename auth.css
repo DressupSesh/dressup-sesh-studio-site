@@ -626,3 +626,34 @@ body.auth-pending .public-signin { visibility: hidden; }
   .demo-result,
   .transformation-step { transition: none; }
 }
+
+/* The campaign opens the normal Studio shell while account-only work stays gated. */
+body.studio-promo-entry.auth-pending .login-gate,
+body.studio-promo-guest .login-gate { display: none; }
+body.studio-locked.studio-promo-guest:not(.auth-pending) .app-shell { display: block; }
+.studio-promo-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--panel, #fffefa);
+  color: var(--ink);
+  padding: clamp(20px, 4vw, 30px);
+}
+.studio-promo-dialog::backdrop { background: rgb(17 17 15 / .45); }
+.studio-promo-dialog h2 {
+  margin: 6px 30px 12px 0;
+  font: 400 clamp(1.95rem, 6vw, 2.7rem)/1.08 var(--display);
+  letter-spacing: -.015em;
+  text-transform: uppercase;
+}
+.studio-promo-dialog > p:not(.eyebrow) { margin: 0 0 16px; font-size: 1rem; line-height: 1.5; }
+.studio-promo-dialog .text-button { display: block; width: 100%; min-height: 44px; }
+.studio-promo-tools { max-width: 1240px; margin-inline: auto; padding: 8px 16px 0; }
+.studio-promo-tools summary { width: fit-content; padding-block: 10px; font-weight: 700; cursor: pointer; }
+.studio-promo-tools .text-button { min-height: 44px; }
+.studio-promo-example { margin-block: 6px; padding: 10px; border: 1px solid var(--line); background: var(--panel); }
+.studio-promo-example figure { margin: 0; }
+.studio-promo-example img { display: block; width: 100%; height: clamp(116px, 28vw, 260px); object-fit: contain; background: #fff; }
+.studio-promo-example figcaption { padding-top: 6px; font-size: .875rem; }
+.studio-promo-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

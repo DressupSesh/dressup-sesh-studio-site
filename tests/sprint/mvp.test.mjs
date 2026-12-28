@@ -1,14 +1,20 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import {parseHTML} from 'linkedom';
-for(const role of ['owner','paid','free','guest'])test(`full MVP boots for ${role}, preserving email login, billing and tool access`,async()=>{
+for (const [role, promo] of [
+ ['owner', false], ['paid', false], ['free', false], ['guest', false], ['guest', true], ['free', true],
+]) test(`full MVP boots for ${role}${promo ? ' through the promo link' : ''}`, async () => {
  const root=path.resolve(new URL('../..',import.meta.url).pathname);const {window,document}=parseHTML(fs.readFileSync(root+'/studio.html','utf8'));
  const saved=new Map();const store={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};const requests=[];const user={id:'test-user',last_sign_in_at:'test'};const session=role==='guest'?null:{user,access_token:'fixture'};
  const access={allowed:true,owner:role==='owner',paid:role==='paid',plan:role==='paid'?'paid':'trial',background_remaining:role==='paid'?500:0,copy_remaining:role==='paid'?null:0,creative_remaining:role==='paid'?25:0,items_remaining:0,current_period_end:'2026-12-12',subscription_status:'active'};
  let signOutFails=true;const routes=[];
- const c={auth:{signOut:async()=>({error:signOutFails?new Error('offline'):null}),getSession:async()=>({data:{session}}),onAuthStateChange(){},getUser:async()=>({data:{user}})},rpc:async()=>({data:{dismissed:true}})};
- window.location=new URL('https://fixture.invalid/studio.html?tab=upgrade');window.location.replace=url=>routes.push(url);window.scrollTo=()=>{};window.DRESSUP_CONFIG={supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture',smsLoginEnabled:true};window.DRESSUP_SUPABASE=c;window.localStorage=store;window.sessionStorage=store;
+ const signups=[];
+ const startUrl = promo
+  ? 'https://fixture.invalid/studio.html?promo=1&tab=upgrade&source=video-01&utm_campaign=jacket-edit&next=https://example.org'
+  : 'https://fixture.invalid/studio.html?tab=upgrade';
+ const c={auth:{signOut:async()=>({error:signOutFails?new Error('offline'):null}),getSession:async()=>({data:{session}}),onAuthStateChange(){},getUser:async()=>({data:{user}}),signUp:async info=>{signups.push(info);return {data:{session:null}};}},rpc:async()=>({data:{dismissed:true}})};
+ window.location=new URL(startUrl);window.location.replace=url=>routes.push(url);window.scrollTo=()=>{};window.DRESSUP_CONFIG={supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture',smsLoginEnabled:true};window.DRESSUP_SUPABASE=c;window.localStorage=store;window.sessionStorage=store;
  window.DRESSUP_TURNSTILE={create:()=>({enabled:false,getToken(){},reset(){}})};window.matchMedia=()=>({matches:false});
- for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.setAttribute('open','');d.close=()=>d.removeAttribute('open');}
- const no=()=>{};const context=vm.createContext({window,document,console,AbortController,structuredClone,URL,URLSearchParams,Blob,File,FormData,Response,crypto,localStorage:store,sessionStorage:store,location:new URL('https://fixture.invalid/studio.html?tab=upgrade'),history:{replaceState:no},navigator:{userAgent:'test'},matchMedia:window.matchMedia,performance,setTimeout:()=>1,clearTimeout:no,setInterval:()=>1,clearInterval:no,CustomEvent:window.CustomEvent,Event:window.Event,Image:window.Image,fetch:async(url,init)=>{requests.push({url,init});
+ for(const d of document.querySelectorAll('dialog')){Object.defineProperty(d,'open',{get:()=>d.hasAttribute('open')});d.showModal=()=>d.setAttribute('open','');d.close=()=>d.removeAttribute('open');}
+ const no=()=>{};const context=vm.createContext({window,document,console,AbortController,structuredClone,URL,URLSearchParams,Blob,File,FormData,Response,crypto,localStorage:store,sessionStorage:store,location:window.location,history:{replaceState(_state,_title,url){window.location.href=url.href;}},navigator:{userAgent:'test'},matchMedia:window.matchMedia,performance,setTimeout:()=>1,clearTimeout:no,setInterval:()=>1,clearInterval:no,CustomEvent:window.CustomEvent,Event:window.Event,Image:window.Image,fetch:async(url,init)=>{requests.push({url,init});
  if(String(url).startsWith('/listing-upgrade'))return new Response(fs.readFileSync(root+url.split('?')[0]));
  if(String(url).includes('/create-listing'))return Response.json({access});
  if(String(url).includes('/listing-upgrade'))return Response.json({access:{tier:role==='paid'?'member':'free',remaining:role==='paid'?25:3,limit:role==='paid'?25:3,allowed:true,free_copy_remaining:10,trial_active:false,resets_at:'2026-12-01'},drafts:[]});
@@ -16,6 +22,47 @@ for(const role of ['owner','paid','free','guest'])test(`full MVP boots for ${rol
  }});
  const modules=new Map();async function load(file){file=file.split("?")[0];if(modules.has(file))return modules.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8')+(file.endsWith('/app.js')?'\nexport {monthlyCopyId,state,render,renderCreativeResults};':''),{context,identifier:file,importModuleDynamically:async(s,ref)=>{const n=await load(path.resolve(path.dirname(ref.identifier),s));if(n.status==='linked')await n.evaluate();return n;}});modules.set(file,m);await m.link((s,ref)=>load(path.resolve(path.dirname(ref.identifier),s)));return m;}
  const app=await load(root+'/app.js');await app.evaluate();
+
+ if (promo) {
+  const element = id => document.getElementById(id);
+  assert.equal(element('studio-promo-tools').hidden, false);
+  if (role === 'guest') {
+   assert.equal(document.body.classList.contains('studio-promo-guest'), true);
+   assert.equal(element('studio-promo-dialog').open, true);
+   assert.equal(element('auth-dialog').open, false);
+   assert.match(element('studio-promo-lead').textContent, /free listing tools every month.*free trial/i);
+   assert.match(element('upgrade-panel').textContent, /Sign in/);
+   element('studio-promo-explore').click();
+   assert.equal(element('studio-promo-dialog').open, false);
+   const listingTab = document.querySelector('[data-tab=listing]');
+   listingTab.click();
+   assert.equal(element('studio-promo-samples').hidden, false);
+   assert.equal(document.querySelector('[data-promo-sample=listing]').hidden, false);
+   assert.equal(document.querySelector('[data-promo-sample=photos]').hidden, true);
+   element('empty-listing').click();
+   assert.equal(listingTab.classList.contains('active'), true, 'guest auth keeps the selected tool');
+   assert.equal(element('auth-dialog').open, true);
+   assert.equal(element('auth-submit').textContent, 'CREATE FREE ACCOUNT');
+   assert.equal(document.querySelector('#phone-login [data-new]').checked, true);
+   element('auth-email').value = 'test@example.invalid';
+   element('auth-password').value = 'StudioGuest!123';
+   element('auth-form').dispatchEvent(new window.Event('submit',{cancelable:true}));
+   await new Promise(resolve => setTimeout(resolve, 0));
+   assert.equal(signups.length, 1);
+   const callback = new URL(signups[0].options.emailRedirectTo);
+   assert.equal(callback.pathname, '/studio.html');
+   assert.deepEqual(Object.fromEntries(callback.searchParams), {
+    tab:'listing', promo:'1', source:'video-01', utm_campaign:'jacket-edit'
+   });
+   assert.match(element('auth-message').textContent, /Confirmation sent/);
+   assert.equal(requests.length, 0, 'guests browse without calling a Studio tool');
+   return;
+  }
+  assert.equal(document.body.classList.contains('studio-promo-guest'), false);
+  assert.equal(element('studio-promo-dialog').open, false);
+  assert.equal(element('studio-promo-signup').hidden, true);
+  assert.equal(element('studio-promo-samples').hidden, true);
+ }
  if(role==='owner'){
  const quick=document.querySelector('#mvp-quick-save');assert.ok(quick);assert.equal(quick.hidden,false);assert.equal(quick.disabled,true);
  const {state,render,renderCreativeResults}=app.namespace;

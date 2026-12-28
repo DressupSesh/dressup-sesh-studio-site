@@ -2,13 +2,20 @@ import { mountMvpQuickSave } from './mvp-quick-save.mjs?v=owner-preview-3';
 import { getClient } from './studio-client.mjs?v=release-20261113';
 import { mountPhoneAuth } from './sms-auth.mjs?v=release-20261113';
 import { toolAccess, balanceLabel } from './studio-access.mjs?v=release-20261113';
-import { mountInstallPrompt } from './install-prompt.mjs?v=release-20261113';
+import { mountInstallPrompt } from './install-prompt.mjs?v=studio-promo-1';
 
 const config = window.DRESSUP_CONFIG || {};
 const configured = Boolean(config.supabaseUrl && config.supabasePublishableKey);
 const supabase = configured ? await getClient() : null;
 const PENDING_AUTH_ACTION_KEY = "dressupSeshPendingAuthAction";
 const PENDING_CONFIRMATION_EMAIL_KEY = "dressupSeshPendingConfirmationEmail";
+const PROMO_SEEN_KEY = "dressupSeshPromoSeen";
+const entryParams = new URLSearchParams(window.location.search);
+const promoEntry = entryParams.get("promo") === "1";
+const studioTabs = ["photos", "listing", "creative", "upgrade"];
+let studioSessionOpened = false;
+let authMode = "";
+let signupInFlight = false;
 let betaSurveyRouting = false;
 let upgradeController = null;
 let mvpQuickSave = null;
@@ -35,7 +42,7 @@ function writeSessionValue(key, value) {
   }
 }
 
-const requestedAuthIntent = new URLSearchParams(window.location.search).get("intent");
+const requestedAuthIntent = entryParams.get("intent");
 const state = {
   photos: [],
   clientItemId: crypto.randomUUID(),
@@ -124,11 +131,32 @@ function setPendingAuthAction(action = "") {
 
 function updateAuthDialogCopy() {
   const subscribing = state.pendingAuthAction === "subscribe";
-  elements.authTitle.textContent = subscribing ? "Create your account to subscribe" : "Sign in to your studio";
+  const signingUp = authMode === "signup";
+  elements.authTitle.textContent = subscribing ? "Create your account to subscribe"
+    : signingUp ? "Create your free account" : "Sign in to your studio";
   elements.authDescription.textContent = subscribing
     ? "Create an account or sign in. After email confirmation, we’ll take you directly to secure checkout."
-    : "Use an existing account or create one to process your first three items free.";
+    : signingUp ? $("#studio-promo-lead").textContent
+      : "Use an existing account or create one to process your first three items free.";
   elements.signupButton.textContent = subscribing ? "CREATE ACCOUNT & CONTINUE" : "CREATE FREE ACCOUNT";
+  elements.signupButton.hidden = signingUp;
+  $("#auth-submit").textContent = signingUp ? "CREATE FREE ACCOUNT" : "SIGN IN";
+  $("#auth-signin-instead").hidden = !signingUp;
+  elements.authPassword.autocomplete = signingUp ? "new-password" : "current-password";
+  elements.magicLinkButton.hidden = signingUp;
+  elements.forgotPasswordButton.hidden = signingUp;
+  const newPhoneAccount = $("#phone-login [data-new]");
+  if (newPhoneAccount) newPhoneAccount.checked = signingUp;
+}
+
+function showPromoState() {
+  const exploring = promoEntry && !state.session && !studioSessionOpened;
+  document.body.classList.toggle("studio-promo-entry", promoEntry);
+  document.body.classList.toggle("studio-promo-guest", exploring);
+  $("#studio-promo-tools").hidden = !promoEntry || (!exploring && !state.session);
+  $("#studio-promo-signup").hidden = !exploring;
+  $("#studio-promo-samples").hidden = !exploring || $(".mode-tabs .active")?.dataset.tab === "upgrade";
+  if (!exploring && $("#studio-promo-dialog").open) $("#studio-promo-dialog").close();
 }
 
 function captchaFailureMessage(error) {
@@ -636,7 +664,9 @@ async function refreshSession(session) {
   }
   const access = await verifyStudioSession(session);
   state.session = access ? session : null;
+  studioSessionOpened ||= Boolean(state.session);
   state.access = access;
+  showPromoState();
   void upgradeController?.setSession(state.session);
   const locked = !state.session;
   document.body.classList.toggle("studio-locked", locked);
@@ -669,7 +699,7 @@ async function refreshSession(session) {
   if (access) applyAccess(access);
   else {
     document.body.classList.remove("subscribed-studio");
-    elements.goalTracker.classList.add("hidden");
+    elements.goalTracker.classList.toggle("hidden", !document.body.classList.contains("studio-promo-guest"));
   }
   elements.gateMessage.textContent = session && !access
     ? "We couldn’t verify this account. Please sign in again."
@@ -899,6 +929,10 @@ async function preparePhoto(photo) {
 }
 
 function addFiles(fileList) {
+  if (promoEntry && !state.session) {
+    openAuthDialog("signup");
+    return;
+  }
   const incoming = [...fileList].filter((file) => file.type.startsWith("image/") || /\.hei(c|f)$/i.test(file.name));
   const remaining = Math.max(0, 20 - state.photos.length);
   const additions = incoming.slice(0, remaining).map((file) => ({
@@ -2033,8 +2067,22 @@ async function generateCreativeImage() {
   }
 }
 
-elements.dropzone.addEventListener("click", () => elements.input.click());
-elements.dropzone.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") elements.input.click(); });
+function chooseProductPhotos() {
+  if (promoEntry && !state.session) {
+    openAuthDialog("signup");
+    return;
+  }
+  elements.input.click();
+}
+
+elements.dropzone.addEventListener("click", event => {
+  if (event.target !== elements.input) chooseProductPhotos();
+});
+elements.dropzone.addEventListener("keydown", event => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  chooseProductPhotos();
+});
 elements.dropzone.addEventListener("dragover", (event) => { event.preventDefault(); elements.dropzone.classList.add("dragging"); });
 elements.dropzone.addEventListener("dragleave", () => elements.dropzone.classList.remove("dragging"));
 elements.dropzone.addEventListener("drop", (event) => { event.preventDefault(); elements.dropzone.classList.remove("dragging"); addFiles(event.dataTransfer.files); });
@@ -2044,8 +2092,12 @@ elements.saveAllAssets.addEventListener("click", saveAllItemAssets);
 if (!window.DRESSUP_HANDLES_PHONE_SAVE) elements.saveAllMobile.addEventListener("click", saveAllPhotosToPhone);
 elements.clearAll.addEventListener("click", clearAllPhotos);
 elements.listingButton.addEventListener("click", createListing);
-elements.emptyListing.addEventListener("click", () => { $("[data-tab='photos']").click(); elements.input.click(); });
-elements.emptyCreative.addEventListener("click", () => { $("[data-tab='photos']").click(); elements.input.click(); });
+function startFromEmptyTool() {
+  if (!promoEntry || state.session) $("[data-tab='photos']").click();
+  chooseProductPhotos();
+}
+elements.emptyListing.addEventListener("click", startFromEmptyTool);
+elements.emptyCreative.addEventListener("click", startFromEmptyTool);
 elements.creativeGenerate.addEventListener("click", generateCreativeImage);
 elements.creativeSaveAll.addEventListener("click", saveAllCreativePhotos);
 elements.editorCanvas.addEventListener("pointerdown", beginEditorStroke);
@@ -2090,6 +2142,11 @@ $$('[data-tab]').forEach((button) => button.addEventListener("click", () => {
   elements.creativePanel.classList.toggle("hidden", activeTab !== "creative");
   document.getElementById('upgrade-panel').classList.toggle('hidden', activeTab !== 'upgrade');
   const url = new URL(location.href); url.searchParams.set('tab', activeTab); history.replaceState(null,'',url);
+  if (promoEntry) {
+    $("#studio-promo-samples").open = false;
+    $$("[data-promo-sample]").forEach(sample => { sample.hidden = sample.dataset.promoSample !== activeTab; });
+    showPromoState();
+  }
   renderToolAccess();
 }));
 
@@ -2139,16 +2196,36 @@ $$('[data-background]').forEach((button) => button.addEventListener("click", () 
 }));
 
 function openAuthDialog(action) {
+  authMode = action === "signup" ? "signup" : "";
   if (action === "subscribe") setPendingAuthAction("subscribe");
-  if (action === "trial") setPendingAuthAction("");
+  if (action === "trial" || action === "signup") setPendingAuthAction("");
   updateAuthDialogCopy();
   elements.authMessage.textContent = "";
   if (state.pendingConfirmationEmail) {
     elements.authEmail.value = state.pendingConfirmationEmail;
     elements.resendButton.classList.remove("hidden");
   }
-  elements.authDialog.showModal();
+  if (!elements.authDialog.open) elements.authDialog.showModal();
 }
+
+function openPromoPrompt() {
+  const dialog = $("#studio-promo-dialog");
+  writeSessionValue(PROMO_SEEN_KEY, "1");
+  if (!dialog.open) dialog.showModal();
+}
+
+$("#studio-promo-signup").addEventListener("click", () => openAuthDialog("signup"));
+$("#studio-promo-close").addEventListener("click", () => $("#studio-promo-dialog").close());
+$("#studio-promo-explore").addEventListener("click", () => $("#studio-promo-dialog").close());
+$("#studio-promo-create").addEventListener("click", () => {
+  $("#studio-promo-dialog").close();
+  openAuthDialog("signup");
+});
+$("#studio-promo-signin").addEventListener("click", () => {
+  $("#studio-promo-dialog").close();
+  openAuthDialog();
+});
+$("#auth-signin-instead").addEventListener("click", () => openAuthDialog());
 
 elements.gateSignIn.addEventListener("click", () => openAuthDialog());
 elements.gateCreate.addEventListener("click", event => { event.preventDefault(); openAuthDialog(); const newPhoneAccount=document.querySelector("#phone-login [data-new]"); if(newPhoneAccount)newPhoneAccount.checked=true; });
@@ -2234,6 +2311,10 @@ elements.proWaitlistForm.addEventListener("submit", async (event) => {
 
 elements.authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (authMode === "signup") {
+    await createStudioAccount();
+    return;
+  }
   if (!supabase) return;
   const captchaToken = getCaptchaToken(authCaptcha, elements.authMessage);
   if (captchaToken === null) return;
@@ -2302,53 +2383,69 @@ elements.forgotPasswordButton.addEventListener("click", async () => {
 
 function getAuthRedirectUrl(intent = "") {
   const redirect = new URL("/studio.html", window.location.origin);
-  redirect.hash = "";
-  redirect.search = "";
-  const tab = new URLSearchParams(location.search).get("tab");
-  if (tab) redirect.searchParams.set("tab", tab);
+  const current = new URLSearchParams(location.search);
+  const tab = current.get("tab");
+  if (studioTabs.includes(tab)) redirect.searchParams.set("tab", tab);
+  if (promoEntry) {
+    redirect.searchParams.set("promo", "1");
+    for (const key of ["source", "ref", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+      const value = current.get(key);
+      if (value && /^[a-z0-9][a-z0-9_ .-]{0,79}$/i.test(value)) redirect.searchParams.set(key, value);
+    }
+  }
   if (intent === "subscribe") redirect.searchParams.set("intent", "subscribe");
   return redirect.toString();
 }
 
-$("#signup-button").addEventListener("click", async () => {
-  if (!supabase) return;
+async function createStudioAccount() {
+  if (!supabase || signupInFlight) return;
   const email = elements.authEmail.value.trim();
-  if (!email || !elements.authPassword.value) {
+  const password = elements.authPassword.value;
+  if (!email || !password) {
     elements.authMessage.textContent = "Enter an email and password first.";
     return;
   }
-  const password = elements.authPassword.value;
   if (password.length < 9 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
     elements.authMessage.textContent = "New passwords need at least 9 characters with uppercase, lowercase, a number, and a symbol.";
     return;
   }
   const captchaToken = getCaptchaToken(authCaptcha, elements.authMessage);
   if (captchaToken === null) return;
+  signupInFlight = true;
   elements.authMessage.textContent = "Creating account…";
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo: getAuthRedirectUrl(state.pendingAuthAction), captchaToken },
-  });
-  authCaptcha.reset();
-  if (error) {
-    elements.authMessage.textContent = captchaFailureMessage(error);
-  } else if (!data.session) {
-    state.pendingConfirmationEmail = email;
-    writeSessionValue(PENDING_CONFIRMATION_EMAIL_KEY, email);
-    elements.resendButton.classList.remove("hidden");
-    elements.authMessage.textContent = state.pendingAuthAction === "subscribe"
-      ? `Confirmation sent to ${email}. Use the newest email link; checkout will open after you sign in.`
-      : `Confirmation sent to ${email}. Open the newest email, then return here to sign in.`;
-  } else {
-    state.pendingConfirmationEmail = "";
-    writeSessionValue(PENDING_CONFIRMATION_EMAIL_KEY, "");
-    elements.authMessage.textContent = state.pendingAuthAction === "subscribe"
-      ? "Your account is ready. Opening secure checkout…"
-      : "Your free studio account is ready.";
-    if (state.pendingAuthAction !== "subscribe") setTimeout(() => elements.authDialog.close(), 650);
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: getAuthRedirectUrl(state.pendingAuthAction), captchaToken },
+    });
+    if (error) {
+      elements.authMessage.textContent = captchaFailureMessage(error);
+    } else if (!data.session) {
+      state.pendingConfirmationEmail = email;
+      writeSessionValue(PENDING_CONFIRMATION_EMAIL_KEY, email);
+      elements.resendButton.classList.remove("hidden");
+      elements.authMessage.textContent = state.pendingAuthAction === "subscribe"
+        ? `Confirmation sent to ${email}. Use the newest email link; checkout will open after you sign in.`
+        : `Confirmation sent to ${email}. Open the newest email, then return here to sign in.`;
+    } else {
+      state.pendingConfirmationEmail = "";
+      writeSessionValue(PENDING_CONFIRMATION_EMAIL_KEY, "");
+      elements.authMessage.textContent = state.pendingAuthAction === "subscribe"
+        ? "Your account is ready. Opening secure checkout…"
+        : "Your free Studio account is ready.";
+      if (state.pendingAuthAction !== "subscribe") {
+        setTimeout(() => { if (elements.authDialog.open) elements.authDialog.close(); }, 650);
+      }
+    }
+  } catch (error) {
+    elements.authMessage.textContent = captchaFailureMessage(error) || "We couldn’t create the account. Please try again.";
+  } finally {
+    signupInFlight = false;
+    authCaptcha.reset();
   }
-});
+}
+elements.signupButton.addEventListener("click", createStudioAccount);
 
 elements.resendButton.addEventListener("click", async () => {
   if (!supabase) return;
@@ -2407,8 +2504,9 @@ await mountPhoneAuth(document.getElementById('phone-login'), {getClient:()=>supa
 await mountPhoneAuth(document.getElementById('billing-phone'), {getClient:()=>supabase,linking:true,onSuccess:async()=>{
   await refreshSession((await supabase.auth.getSession()).data.session);
 }});
-const install = await mountInstallPrompt({client:supabase,profilePage:true});
+const install = await mountInstallPrompt({client:supabase,profilePage:true,autoPrompt:!promoEntry});
 document.getElementById('studio-install-open').addEventListener('click',()=>{elements.billingDialog.close();install.open();});
+$("#studio-promo-save-app").addEventListener("click", () => install.open());
 const {createUpgradeController} = await import('./listing-upgrade/controller.mjs?v=release-20261113');
 upgradeController = createUpgradeController({panel:document.getElementById('upgrade-panel'),client:supabase,openAuth:()=>openAuthDialog(),onAccess:(access)=>{
   upgradeAccess=access;
@@ -2428,8 +2526,14 @@ document.getElementById('activate-studio-trial').addEventListener('click',async 
   finally {button.disabled=false;}
 });
 const initialTab=new URLSearchParams(location.search).get('tab');
-if(['photos','listing','creative','upgrade'].includes(initialTab))document.querySelector('[data-tab="'+initialTab+'"]').click();
-if(!state.session && new URLSearchParams(location.search).get('intent')!=='pro')openAuthDialog();
+if (studioTabs.includes(initialTab)) document.querySelector('[data-tab="'+initialTab+'"]').click();
+if (!state.session && requestedAuthIntent !== "pro") {
+  if (!promoEntry || requestedAuthIntent === "signin" || requestedAuthIntent === "subscribe") {
+    openAuthDialog();
+  } else if (!readSessionValue(PROMO_SEEN_KEY) && !elements.authDialog.open) {
+    openPromoPrompt();
+  }
+}
 
 function copyDraftKey(){return `studio-monthly-copy:${state.session?.user.id}:${state.clientItemId}`;}
 function readCopyDraft(){try{return localStorage.getItem(copyDraftKey());}catch{return null;}}
