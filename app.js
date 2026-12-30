@@ -1,6 +1,6 @@
 import { mountMvpQuickSave } from './mvp-quick-save.mjs?v=owner-preview-3';
 import { getClient } from './studio-client.mjs?v=release-20261113';
-import { mountPhoneAuth } from './sms-auth.mjs?v=release-20261113';
+import { mountPhoneAuth } from './sms-auth.mjs?v=studio-promo-2';
 import { toolAccess, balanceLabel } from './studio-access.mjs?v=release-20261113';
 import { mountInstallPrompt } from './install-prompt.mjs?v=studio-promo-1';
 
@@ -12,6 +12,10 @@ const PENDING_CONFIRMATION_EMAIL_KEY = "dressupSeshPendingConfirmationEmail";
 const PROMO_SEEN_KEY = "dressupSeshPromoSeen";
 const entryParams = new URLSearchParams(window.location.search);
 const promoEntry = entryParams.get("promo") === "1";
+const incomingPromoSource = (entryParams.get("source") || entryParams.get("ref") || "").toLowerCase();
+const promoSignupData = promoEntry && /^promo-[a-z0-9][a-z0-9_-]{0,74}$/.test(incomingPromoSource)
+  ? { studio_promo_source: incomingPromoSource }
+  : undefined;
 const studioTabs = ["photos", "listing", "creative", "upgrade"];
 let studioSessionOpened = false;
 let authMode = "";
@@ -2417,7 +2421,11 @@ async function createStudioAccount() {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: getAuthRedirectUrl(state.pendingAuthAction), captchaToken },
+      options: {
+        emailRedirectTo: getAuthRedirectUrl(state.pendingAuthAction),
+        captchaToken,
+        ...(promoSignupData ? { data: promoSignupData } : {}),
+      },
     });
     if (error) {
       elements.authMessage.textContent = captchaFailureMessage(error);
@@ -2497,7 +2505,7 @@ function renderToolAccess() {
   }
 }
 document.getElementById('tool-upgrade').addEventListener('click',()=>openBilling());
-await mountPhoneAuth(document.getElementById('phone-login'), {getClient:()=>supabase,getCaptcha:()=>authCaptcha,onSuccess:async()=>{
+await mountPhoneAuth(document.getElementById('phone-login'), {getClient:()=>supabase,getCaptcha:()=>authCaptcha,signupData:promoSignupData,onSuccess:async()=>{
   elements.authDialog.close();
   await refreshSession((await supabase.auth.getSession()).data.session);
 }});

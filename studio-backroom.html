@@ -98,6 +98,27 @@
 <ul class="daily-report-links"><li><a href="#beta/pushes">Campaign records</a></li><li><a href="https://adsmanager.facebook.com/" rel="noopener noreferrer" target="_blank">Meta Ads Manager ↗</a></li><li><a href="https://ads.tiktok.com/" rel="noopener noreferrer" target="_blank">TikTok Ads Manager ↗</a></li></ul>
 </div></section>
 
+<section class="panel" aria-labelledby="onboarding-email-heading" id="onboarding-email-report">
+  <div class="section-heading">
+    <h2 id="onboarding-email-heading">Onboarding emails</h2>
+    <button id="onboarding-email-refresh" type="button">Refresh email counts</button>
+  </div>
+  <p id="onboarding-email-status" role="status">Owner verification required.</p>
+  <div id="onboarding-email-data" hidden>
+    <div class="table-scroll">
+      <table>
+        <caption>Emails sent in Pacific time</caption>
+        <thead><tr><th scope="col">Reminder</th><th scope="col">Today</th><th scope="col">Last 7 days</th><th scope="col">All time</th></tr></thead>
+        <tbody>
+          <tr data-email-kind="verify_24h"><th scope="row">Verify your email · 24 hours</th><td data-period="today"></td><td data-period="last_7_days"></td><td data-period="total"></td></tr>
+          <tr data-email-kind="first_listing_48h"><th scope="row">Start your first listing · 48 hours</th><td data-period="today"></td><td data-period="last_7_days"></td><td data-period="total"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">Sent counts emails accepted by Resend. Open tracking is off.</p>
+  </div>
+</section>
+
 <section aria-label="Account overview" class="kpis">
 <article class="panel metric"><span>Accounts</span><strong id="accounts-total">—</strong><small id="accounts-new"></small></article>
 <article class="panel metric"><span>Email confirmed</span><strong id="confirmed-total">—</strong><small>Current accounts in this group</small></article>
@@ -162,6 +183,20 @@
 </section>
 <section aria-labelledby="beta-tab" hidden="" id="beta-pane" role="tabpanel">
 <nav class="module-tabs" data-module-tabs="beta" role="tablist" aria-label="Beta modules"><button type="button" id="beta-module-tab-pushes" data-module-target="pushes" role="tab" aria-controls="beta-module-pushes" aria-selected="true" tabindex="0">Outreach pushes</button><button type="button" id="beta-module-tab-referrals" data-module-target="referrals" role="tab" aria-controls="beta-module-referrals" aria-selected="false" tabindex="-1">Referral sources</button><button type="button" id="beta-module-tab-funnel" data-module-target="funnel" role="tab" aria-controls="beta-module-funnel" aria-selected="false" tabindex="-1">Trial funnel</button><button type="button" id="beta-module-tab-testers" data-module-target="testers" role="tab" aria-controls="beta-module-testers" aria-selected="false" tabindex="-1">All user feedback</button></nav><div id="beta-module-pushes" data-module-group="beta" data-module-id="pushes" role="tabpanel" aria-labelledby="beta-module-tab-pushes" tabindex="0"><section class="panel"><p class="eyebrow">OUTREACH RETURN</p><h2>Results by push</h2><p class="caption">Create a code for each message, post, or event. Use its unique link. Visitors are distinct browsers; revenue is recorded net collected after beta signup, excluding labeled test accounts. Return divides that revenue by the spend you enter. It excludes Stripe fees and generation costs.</p>
+<section class="panel" aria-labelledby="studio-promo-report-heading">
+  <div class="section-heading"><h2 id="studio-promo-report-heading">Studio promo links</h2>
+    <button id="studio-promo-report-refresh" type="button">Refresh promo results</button>
+  </div>
+  <p id="studio-promo-report-status" role="status">Owner verification required.</p>
+  <div id="studio-promo-report-data" hidden>
+    <div class="table-scroll"><table>
+      <caption>Traffic and conversions since each promo launched</caption>
+      <thead><tr><th scope="col">Promo</th><th scope="col">Visiting browsers</th><th scope="col">New accounts</th><th scope="col">Verified accounts</th><th scope="col">First listing copy created</th><th scope="col">Paid accounts</th></tr></thead>
+      <tbody id="studio-promo-report-rows"></tbody>
+    </table></div>
+    <p class="caption">Browsers are an estimate of visitors. Conversions follow the new accounts created from each promo link. Paid accounts have a recorded first paid subscription.</p>
+  </div>
+</section>
 <form class="filter-bar" id="campaign-form"><label>Code<input id="campaign-code" maxlength="80" required="" pattern="[a-z0-9][a-z0-9_-]*" placeholder="posh-sept29"></label><label>Label<input id="campaign-label" maxlength="120" required="" placeholder="Posh followers, first message"></label><label>Channel<input id="campaign-channel" maxlength="60" required="" placeholder="Poshmark"></label><label>Spend ($)<input id="campaign-spend" min="0" max="100000" step="0.01" type="number" value="0" required=""></label><button type="submit">Save push</button><button id="campaign-refresh" type="button">Refresh</button></form>
 <p id="campaign-status" role="status" aria-live="polite"></p><div class="table-scroll"><table><caption class="sr-only">Campaign visits, trial milestones, and recorded return</caption><thead><tr><th>Push / link</th><th>Visitors</th><th>Intake</th><th>Verified</th><th>First / third item</th><th>Paid users</th><th>Net collected</th><th>Spend</th><th>Return on spend</th></tr></thead><tbody id="campaign-rows"></tbody></table></div></section></div>
 <form class="filter-bar" id="beta-filters" data-module-shared-group="beta" data-module-shared-for="referrals funnel testers">
@@ -202,8 +237,8 @@
 <script src="config.js?v=release-20261113"></script><script src="turnstile.js?v=release-20261113"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js?v=release-20261113"></script>
 <script src="shared-supabase-client.js?v=release-20261113"></script>
-<script src="studio-backroom-auth.js?v=release-20261113"></script><script src="studio-backroom.js?v=release-20261113"></script><script src="studio-backroom-traffic.js?v=release-20261113"></script><script src="studio-backroom-campaigns.js?v=release-20261113"></script>
+<script src="studio-backroom-auth.js?v=release-20261113"></script><script src="studio-backroom.js?v=release-20261113"></script><script src="studio-backroom-traffic.js?v=release-20261113"></script><script src="studio-backroom-campaigns.js?v=studio-promo-2"></script>
 <script src="studio-backroom-waitlist.js?v=release-20261113"></script><script src="studio-backroom-finance.js?v=release-20261113"></script><script type="module" src="studio-backroom-prompts.js?v=release-20261113"></script>
 
-<script src="studio-backroom-modules.js?v=release-20261113"></script><script src="studio-backroom-pnl.js?v=release-20261113"></script><script src="studio-backroom-sprint.js?v=release-20261113"></script><script src="studio-backroom-daily-report.js?v=release-20261113"></script><script src="studio-backroom-install.js?v=release-20261113"></script><script src="studio-owner-activity.js?v=20261117-review"></script><script src="/studio-icons.js?v=20261113"></script></body></html>
+<script src="studio-backroom-modules.js?v=release-20261113"></script><script src="studio-backroom-pnl.js?v=release-20261113"></script><script src="studio-backroom-sprint.js?v=release-20261113"></script><script src="studio-backroom-daily-report.js?v=release-20261113"></script><script src="studio-backroom-onboarding.js?v=20261228"></script><script src="studio-backroom-install.js?v=release-20261113"></script><script src="studio-owner-activity.js?v=20261117-review"></script><script src="/studio-icons.js?v=20261113"></script></body></html>
 

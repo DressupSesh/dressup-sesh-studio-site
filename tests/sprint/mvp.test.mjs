@@ -8,7 +8,7 @@ for (const [role, promo] of [
  let signOutFails=true;const routes=[];
  const signups=[];
  const startUrl = promo
-  ? 'https://fixture.invalid/studio.html?promo=1&tab=upgrade&source=video-01&utm_campaign=jacket-edit&next=https://example.org'
+  ? 'https://fixture.invalid/studio.html?promo=1&tab=upgrade&source=promo-tiktok-20261230&utm_campaign=jacket-edit&next=https://example.org'
   : 'https://fixture.invalid/studio.html?tab=upgrade';
  const c={auth:{signOut:async()=>({error:signOutFails?new Error('offline'):null}),getSession:async()=>({data:{session}}),onAuthStateChange(){},getUser:async()=>({data:{user}}),signUp:async info=>{signups.push(info);return {data:{session:null}};}},rpc:async()=>({data:{dismissed:true}})};
  window.location=new URL(startUrl);window.location.replace=url=>routes.push(url);window.scrollTo=()=>{};window.DRESSUP_CONFIG={supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture',smsLoginEnabled:true};window.DRESSUP_SUPABASE=c;window.localStorage=store;window.sessionStorage=store;
@@ -49,10 +49,11 @@ for (const [role, promo] of [
    element('auth-form').dispatchEvent(new window.Event('submit',{cancelable:true}));
    await new Promise(resolve => setTimeout(resolve, 0));
    assert.equal(signups.length, 1);
+   assert.deepEqual(JSON.parse(JSON.stringify(signups[0].options.data)), { studio_promo_source: 'promo-tiktok-20261230' });
    const callback = new URL(signups[0].options.emailRedirectTo);
    assert.equal(callback.pathname, '/studio.html');
    assert.deepEqual(Object.fromEntries(callback.searchParams), {
-    tab:'listing', promo:'1', source:'video-01', utm_campaign:'jacket-edit'
+    tab:'listing', promo:'1', source:'promo-tiktok-20261230', utm_campaign:'jacket-edit'
    });
    assert.match(element('auth-message').textContent, /Confirmation sent/);
    assert.equal(requests.length, 0, 'guests browse without calling a Studio tool');
