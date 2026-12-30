@@ -6,9 +6,13 @@
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch (_) { /* best effort */ } };
   const params = new URLSearchParams(location.search);
   const incoming = (params.get('source') || params.get('ref') || '').toLowerCase();
+  const isPromoCode = value => /^promo-[a-z0-9][a-z0-9_-]{0,74}$/.test(value || '');
+  const promoSource = location.pathname === '/studio.html' && params.get('promo') === '1'
+    && isPromoCode(incoming) ? incoming : '';
   const saved = read('studio_first_source');
-  const source = valid(saved) ? saved : valid(incoming) ? incoming : 'direct';
-  if (!valid(saved) && source !== 'direct') write('studio_first_source', source);
+  const validOrdinarySource = value => valid(value) && !isPromoCode(value);
+  const source = validOrdinarySource(saved) ? saved : validOrdinarySource(incoming) ? incoming : 'direct';
+  if (!validOrdinarySource(saved) && source !== 'direct') write('studio_first_source', source);
   let visitor = read('studio_campaign_visitor');
   if (!uuid(visitor)) { visitor = crypto.randomUUID(); write('studio_campaign_visitor', visitor); }
   const endpoint = 'https://zlcjrwhdtrhtobmgpafw.supabase.co/functions/v1/record-campaign-event';
@@ -36,7 +40,7 @@
       visit = { id: crypto.randomUUID(), last_seen: now };
     visit.last_seen = now; memoryVisit = visit;
     write('studio_site_visit', JSON.stringify(visit));
-    send({ code: source, visitor_id: visitor, event: 'site_view', visit_id: visit.id, event_id: crypto.randomUUID(), path });
+    send({ code: promoSource || source, visitor_id: visitor, event: 'site_view', visit_id: visit.id, event_id: crypto.randomUUID(), path });
   }
   trackView();
   window.addEventListener('pageshow', event => { if (event.persisted) trackView(); });

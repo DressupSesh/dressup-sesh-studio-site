@@ -20,7 +20,7 @@
 <meta content="Turn your photos into clean listing images, accurate copy, and creative visuals. Three complete items free." name="description"/>
 <title>Dressup Sesh Studio</title>
 <link href="styles.css?v=release-20261113" rel="stylesheet"/>
-<link href="auth.css?v=release-20261113" rel="stylesheet"/>
+<link href="auth.css?v=studio-promo-1" rel="stylesheet"/>
 <style>
     .cloud-choice{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .cloud-choice>span{min-width:72px;margin-right:6px;font-size:9px;font-weight:800;letter-spacing:.15em}
@@ -37,6 +37,7 @@
   </style>
 <link href="studio-frame.css?v=release-20261113" rel="stylesheet"/><link href="approved-landing.css?v=release-20261113" rel="stylesheet"/><link href="/public-basics.css?v=release-20261113" rel="stylesheet"/><link rel="stylesheet" href="/studio-sprint.css?v=release-20261113"/><link rel="stylesheet" href="/install-prompt.css?v=release-20261113"/><link rel="manifest" href="/manifest.webmanifest"/><link rel="stylesheet" href="mvp-quick-save.css?v=2"></head>
 <body class="auth-pending">
+<script>if (new URLSearchParams(location.search).get("promo") === "1") document.body.classList.add("studio-promo-entry");</script>
 <section aria-labelledby="login-title" class="login-gate" id="login-gate"><header class="site-header"><a aria-label="Dressup Sesh Studio home" class="wordmark" href="/"><img alt="Dressup Sesh Studio" class="studio-logo" height="455" src="/assets/dressup-sesh-final-studio-logo.png" width="1708"/></a><nav class="public-help" aria-label="Support and policies"><a href="/support/">Support</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav><button class="outline-link public-signin" id="gate-signin" type="button">SIGN IN</button></header><div class="landing-main">
 <section aria-labelledby="login-title" class="landing-intro">
 <p class="kicker">AUTOMATED, ELEVATED AND EASY</p>
@@ -112,6 +113,7 @@
 <span class="usage-pill hidden" id="usage-pill"></span>
 <button class="plan-button hidden" id="plan-button" type="button">PLAN</button>
 <span class="connection-pill" id="connection-pill"><span class="status-dot"></span><span id="connection-copy">Photo cleanup ready</span></span>
+<button class="plan-button" id="studio-promo-signup" type="button" hidden>Create free account</button>
 <button class="auth-button" id="auth-button">SIGN IN</button>
 </div>
 </header>
@@ -138,6 +140,24 @@
 </button>
 </div></nav><aside id="tool-allowance" class="tool-allowance" hidden><p id="tool-allowance-text"></p><button id="tool-upgrade" class="secondary" type="button">View my plan</button></aside><aside id="trial-start" class="trial-start" hidden><p>Your free 3-item Studio trial is ready. No card required.</p><button id="activate-studio-trial" class="primary" type="button">Start my 3-item trial</button><p id="trial-start-status" role="status"></p></aside><section id="upgrade-panel" class="hidden" aria-label="Listing Upgrade"><studio-upgrade></studio-upgrade></section>
 
+<aside class="studio-promo-tools" id="studio-promo-tools" aria-label="Studio shortcuts" hidden>
+  <details id="studio-promo-samples" hidden>
+    <summary>View a sample result</summary>
+    <div class="studio-promo-example studio-promo-pair" data-promo-sample="photos">
+      <figure><img src="/assets/jacket-before.jpeg" alt="Black jacket against its original background" width="1122" height="1402" loading="lazy"><figcaption>Original photo</figcaption></figure>
+      <figure><img src="/assets/jacket-background-removed.jpeg" alt="The same jacket with its background removed" width="1122" height="1402" loading="lazy"><figcaption>After Photo Cleanup</figcaption></figure>
+    </div>
+    <div class="studio-promo-example" data-promo-sample="listing" hidden>
+      <strong>Black Zip-Front Jacket With Point Collar and Front Pockets</strong>
+      <p>Structured black jacket with a zip-front closure, pointed collar, long sleeves, and two front pockets.</p>
+    </div>
+    <figure class="studio-promo-example" data-promo-sample="creative" hidden>
+      <img src="/assets/jacket-ghost-mannequin.jpeg" alt="Ghost mannequin image of the same black jacket" width="1024" height="1024" loading="lazy">
+      <figcaption>Ghost mannequin sample</figcaption>
+    </figure>
+  </details>
+  <button class="text-button" id="studio-promo-save-app" type="button">Save Studio for next time</button>
+</aside>
 <section class="workspace" id="photos-panel">
 <div class="workspace-head">
 <div><p class="step">STEP 01</p><h2>Clean photos highlight your item.</h2></div>
@@ -240,7 +260,16 @@
 </section>
 <footer><nav class="public-help" aria-label="Support and policies"><a href="/support/">Support</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav><span>DRESSUP SESH STUDIO</span><span>ONE ITEM IN · READY TO SELL OUT</span></footer>
 </main>
-<dialog class="auth-dialog" id="auth-dialog">
+<dialog class="studio-promo-dialog" id="studio-promo-dialog" aria-labelledby="studio-promo-title">
+  <button class="dialog-close" id="studio-promo-close" type="button" aria-label="Close account prompt">×</button>
+  <p class="eyebrow">Studio access</p>
+  <h2 id="studio-promo-title">Create your free account.</h2>
+  <p id="studio-promo-lead">Get free listing tools every month. A free trial is also available.</p>
+  <button class="primary wide" id="studio-promo-create" type="button">Create free account</button>
+  <button class="text-button" id="studio-promo-signin" type="button">Already have an account? Sign in</button>
+  <button class="text-button" id="studio-promo-explore" type="button">Explore the workspace</button>
+</dialog>
+<dialog class="auth-dialog" id="auth-dialog" aria-labelledby="auth-title">
 <button aria-label="Close sign-in" class="dialog-close" id="dialog-close">×</button>
 <p class="eyebrow">STUDIO ACCESS</p>
 <h2 id="auth-title">Sign in to your studio</h2>
@@ -249,11 +278,12 @@
 <label>Email<input autocomplete="email" id="auth-email" required="" type="email"/></label>
 <label>Password<input autocomplete="current-password" id="auth-password" minlength="9" required="" type="password"/></label>
 
-<button class="primary wide" type="submit">SIGN IN</button>
+<button class="primary wide" id="auth-submit" type="submit">SIGN IN</button>
 </form>
 <button class="secondary wide" id="magic-link-button" type="button">EMAIL ME A SECURE SIGN-IN LINK</button>
 <button class="text-button" id="forgot-password-button" type="button">RESET PASSWORD</button>
-<button class="secondary wide" id="signup-button">CREATE FREE ACCOUNT</button>
+<button class="secondary wide" id="signup-button" type="button">CREATE FREE ACCOUNT</button>
+<button class="text-button" id="auth-signin-instead" type="button" hidden>Already have an account? Sign in</button>
 <button class="text-button hidden" id="resend-button" type="button">RESEND CONFIRMATION EMAIL</button>
 <p class="auth-message" id="auth-message"></p>
 </dialog>
@@ -320,7 +350,7 @@
 
 <script src="mobile-save.js?v=release-20261113"></script>
 <script src="page-actions.js?v=release-20261113"></script>
-<script src="app.js?v=mvp-save-copy-4" type="module"></script>
-<script defer="" src="studio-ui.js?v=release-20261113"></script><dialog aria-labelledby="practices-title" class="practices-dialog" id="practices-dialog"><button aria-label="Close Best Practices" class="dialog-close" id="practices-close" type="button">×</button><p class="eyebrow">BEST PRACTICES</p><h2 id="practices-title"></h2><p id="practices-copy"></p><p><a href="/guide/" target="_blank" rel="noopener">Full Studio guide · saving, clearing &amp; drafts</a></p></dialog><script src="/campaign-analytics.js?v=release-20261113"></script><script src="/studio-icons.js?v=20261113"></script></body>
+<script src="app.js?v=studio-promo-2" type="module"></script>
+<script defer="" src="studio-ui.js?v=release-20261113"></script><dialog aria-labelledby="practices-title" class="practices-dialog" id="practices-dialog"><button aria-label="Close Best Practices" class="dialog-close" id="practices-close" type="button">×</button><p class="eyebrow">BEST PRACTICES</p><h2 id="practices-title"></h2><p id="practices-copy"></p><p><a href="/guide/" target="_blank" rel="noopener">Full Studio guide · saving, clearing &amp; drafts</a></p></dialog><script src="/campaign-analytics.js?v=studio-promo-2"></script><script src="/studio-icons.js?v=20261113"></script></body>
 </html>
 

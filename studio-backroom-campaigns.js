@@ -4,9 +4,74 @@
   const money = cents => (Number(cents || 0) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   const count = value => Number(value || 0).toLocaleString('en-US');
   let ticket = 0;
+  let promoTicket = 0;
+  const promoCode = code => /^promo-[a-z0-9][a-z0-9_-]{0,74}$/.test(code || '');
+  const promoStatus = message => { $('studio-promo-report-status').textContent = message; };
   const status = message => { $('campaign-status').textContent = message; };
   const cell = (row, value) => { const td = document.createElement('td'); td.textContent = String(value); row.append(td); return td; };
-  function clear() { ticket++; $('campaign-rows').replaceChildren(); status(''); }
+  function clear() {
+    ticket++;
+    promoTicket++;
+    $('campaign-rows').replaceChildren();
+    $('studio-promo-report-rows').replaceChildren();
+    $('studio-promo-report-data').hidden = true;
+    $('studio-promo-report-refresh').disabled = false;
+    promoStatus('Owner verification required.');
+    status('');
+  }
+
+  async function loadPromo() {
+    if (!window.DRESSUP_STUDIO_ADMIN || !window.DRESSUP_SUPABASE) return;
+    const current = ++promoTicket;
+    const refresh = $('studio-promo-report-refresh');
+    const dataBox = $('studio-promo-report-data');
+    const body = $('studio-promo-report-rows');
+    refresh.disabled = true;
+    promoStatus('Loading promo results…');
+    try {
+      const { data, error } = await window.DRESSUP_SUPABASE.rpc('studio_admin_promo_report');
+      if (current !== promoTicket || !window.DRESSUP_STUDIO_ADMIN) return;
+      if (error || !Array.isArray(data?.campaigns)) throw error || new Error('Invalid promo report');
+      body.replaceChildren();
+      for (const promo of data.campaigns) {
+        if (!promoCode(promo.code)) continue;
+        const row = document.createElement('tr');
+        const title = document.createElement('th');
+        title.scope = 'row';
+        const name = document.createElement('span');
+        name.textContent = promo.label;
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'text-button';
+        copy.textContent = 'Copy promo link';
+        copy.addEventListener('click', async () => {
+          const href = new URL('https://dressupsesh.studio/studio.html');
+          href.searchParams.set('promo', '1');
+          href.searchParams.set('source', promo.code);
+          try {
+            await navigator.clipboard.writeText(href.href);
+            if (current === promoTicket && window.DRESSUP_STUDIO_ADMIN) promoStatus('Promo link copied.');
+          } catch {
+            if (current === promoTicket && window.DRESSUP_STUDIO_ADMIN) promoStatus(href.href);
+          }
+        });
+        title.append(name, document.createElement('br'), copy);
+        row.append(title);
+        for (const key of ['browsers', 'accounts', 'verified', 'first_copy', 'paid']) cell(row, count(promo[key]));
+        body.append(row);
+      }
+      dataBox.hidden = false;
+      promoStatus('Promo results up to date.');
+    } catch (error) {
+      if (current !== promoTicket || !window.DRESSUP_STUDIO_ADMIN) return;
+      body.replaceChildren();
+      dataBox.hidden = true;
+      promoStatus('Promo results could not load. Refresh to try again.');
+      if (error?.code === '42501') window.dispatchEvent(new Event('studio:admin-denied'));
+    } finally {
+      if (current === promoTicket) refresh.disabled = false;
+    }
+  }
   async function load() {
     if (!window.DRESSUP_STUDIO_ADMIN) return;
     const current = ++ticket;
@@ -18,6 +83,7 @@
     }
     const body = $('campaign-rows'); body.replaceChildren();
     for (const c of data.campaigns) {
+      if (promoCode(c.code)) continue;
       const row = document.createElement('tr'), first = document.createElement('td');
       const title = document.createElement('strong'); title.textContent = c.label;
       const code = document.createElement('small'); code.textContent = `${c.channel} · ${c.code}`;
@@ -56,11 +122,14 @@
     if (error) { status('Could not save this push. Check the details and your owner MFA session.'); return; }
     $('campaign-form').reset();
     window.dispatchEvent(new Event('studio:campaigns-saved'));
-    await load();
+    await Promise.all([load(), loadPromo()]);
   });
   $('campaign-refresh').addEventListener('click', () => { void load(); });
-  $('beta-tab').addEventListener('click', () => { void load(); });
-  window.addEventListener('studio:admin-ready', () => { if (!$('beta-pane').hidden) void load(); });
+  $('studio-promo-report-refresh').addEventListener('click', () => { void loadPromo(); });
+  const loadReports = () => { void load(); void loadPromo(); };
+  $('beta-tab').addEventListener('click', loadReports);
+  window.addEventListener('studio:admin-ready', () => { if (!$('beta-pane').hidden) loadReports(); });
+  window.addEventListener('pageshow', event => { if (event.persisted && !$('beta-pane').hidden) loadReports(); });
   window.addEventListener('studio:admin-locked', clear);
   window.addEventListener('pagehide', clear);
 })();
