@@ -1,6 +1,6 @@
 import { mountMvpQuickSave } from './mvp-quick-save.mjs?v=owner-preview-3';
 import { getClient } from './studio-client.mjs?v=release-20261113';
-import { mountPhoneAuth } from './sms-auth.mjs?v=studio-promo-2';
+import { mountPhoneAuth } from './sms-auth.mjs?v=studio-promo-3';
 import { toolAccess, balanceLabel } from './studio-access.mjs?v=release-20261113';
 import { mountInstallPrompt } from './install-prompt.mjs?v=studio-promo-1';
 
