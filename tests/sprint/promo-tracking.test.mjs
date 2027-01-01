@@ -61,12 +61,38 @@ test('owner promo report displays its conversions and copies the Studio link', a
     window, document, URL, Event: window.Event,
     navigator: { clipboard: { writeText: async value => clipboard.push(value) } },
   });
+  const location = { hash: '' };
+  const history = { replaceState: (_state, _title, hash) => { location.hash = hash; } };
+  vm.runInNewContext(ui('studio-backroom-modules.js'), {
+    window, document, location, history, CustomEvent: window.CustomEvent,
+  });
+  const promoTab = document.getElementById('finance-module-tab-promo');
+  const promoPane = document.getElementById('finance-module-promo');
+  const betaPane = document.getElementById('beta-pane');
+  const report = document.getElementById('studio-promo-report-rows');
+  assert.ok(promoPane.contains(report));
+  assert.ok(!betaPane.contains(report));
+  const shortcut = betaPane.querySelector('a[href="#finance/promo"]');
+  assert.ok(shortcut);
+  assert.equal(promoPane.hidden, true);
   document.getElementById('beta-tab').click();
+  promoTab.click();
   assert.deepEqual(calls, []);
+  assert.equal(promoPane.hidden, false);
   window.DRESSUP_STUDIO_ADMIN = true;
+  window.dispatchEvent(new window.Event('studio:admin-ready'));
+  await tick();
+  assert.deepEqual(calls, ['studio_admin_promo_report']);
   document.getElementById('beta-tab').click();
   await tick();
-  const report = document.getElementById('studio-promo-report-rows');
+  assert.deepEqual(calls, ['studio_admin_promo_report', 'studio_admin_campaign_report']);
+  document.getElementById('finance-module-tab-overview').click();
+  assert.equal(promoPane.hidden, true);
+  location.hash = shortcut.getAttribute('href');
+  window.dispatchEvent(new window.Event('hashchange'));
+  await tick();
+  assert.equal(promoPane.hidden, false);
+  assert.equal(calls.at(-1), 'studio_admin_promo_report');
   assert.deepEqual(Array.from(report.querySelectorAll('td'), cell => cell.textContent), ['10', '3', '2', '1', '0']);
   report.querySelector('button').click();
   await tick();

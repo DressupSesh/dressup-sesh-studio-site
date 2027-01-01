@@ -126,10 +126,21 @@
   });
   $('campaign-refresh').addEventListener('click', () => { void load(); });
   $('studio-promo-report-refresh').addEventListener('click', () => { void loadPromo(); });
-  const loadReports = () => { void load(); void loadPromo(); };
-  $('beta-tab').addEventListener('click', loadReports);
-  window.addEventListener('studio:admin-ready', () => { if (!$('beta-pane').hidden) loadReports(); });
-  window.addEventListener('pageshow', event => { if (event.persisted && !$('beta-pane').hidden) loadReports(); });
+  const loadPromoIfVisible = () => {
+    if (!$('finance-pane').hidden && !$('finance-module-promo').hidden && !$('studio-promo-report-refresh').disabled) {
+      void loadPromo();
+    }
+  };
+  const loadVisibleReports = () => {
+    if (!$('beta-pane').hidden) void load();
+    loadPromoIfVisible();
+  };
+  $('beta-tab').addEventListener('click', () => { void load(); });
+  document.addEventListener('studio:backroom-module-selected', ({ detail }) => {
+    if (detail.group === 'finance' && detail.key === 'promo') loadPromoIfVisible();
+  });
+  window.addEventListener('studio:admin-ready', loadVisibleReports);
+  window.addEventListener('pageshow', event => { if (event.persisted) loadVisibleReports(); });
   window.addEventListener('studio:admin-locked', clear);
   window.addEventListener('pagehide', clear);
 })();
