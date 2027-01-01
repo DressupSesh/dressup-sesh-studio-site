@@ -16,6 +16,7 @@
       if (shared.dataset.moduleSharedGroup === group) shared.hidden = !shared.dataset.moduleSharedFor.split(' ').includes(key);
     }
     if (focus) button.focus();
+    document.dispatchEvent(new CustomEvent('studio:backroom-module-selected', { detail: { group, key } }));
     return true;
   }
   function open(group, key, focus = false) {
