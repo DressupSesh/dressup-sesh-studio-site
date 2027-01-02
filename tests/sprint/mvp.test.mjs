@@ -11,6 +11,7 @@ for (const [role, promo, signup] of [
   ? 'https://fixture.invalid/studio.html?promo=1&tab=upgrade&source=promo-tiktok-20261230&utm_campaign=jacket-edit&next=https://example.org'
   : `https://fixture.invalid/studio.html?tab=upgrade${signup ? '&intent=signup' : ''}`;
  if (signup) saved.set('dressupSeshPendingAuthAction', 'subscribe');
+ if (promo && role === 'guest') saved.set('dressupSeshPromoSeen', '1');
  const c={auth:{signOut:async()=>({error:signOutFails?new Error('offline'):null}),getSession:async()=>({data:{session}}),onAuthStateChange(){},getUser:async()=>({data:{user}}),signUp:async info=>{signups.push(info);return {data:{session:null}};}},rpc:async()=>({data:{dismissed:true}})};
  window.location=new URL(startUrl);window.location.replace=url=>routes.push(url);window.scrollTo=()=>{};window.DRESSUP_CONFIG={supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture',smsLoginEnabled:true};window.DRESSUP_SUPABASE=c;window.localStorage=store;window.sessionStorage=store;
  window.DRESSUP_TURNSTILE={create:()=>({enabled:false,getToken(){},reset(){}})};window.matchMedia=()=>({matches:false});
@@ -39,7 +40,7 @@ for (const [role, promo, signup] of [
    assert.equal(document.body.classList.contains('studio-promo-guest'), true);
    assert.equal(element('studio-promo-dialog').open, true);
    assert.equal(element('auth-dialog').open, false);
-   assert.match(element('studio-promo-lead').textContent, /free listing tools every month.*free trial/i);
+   assert.match(element('studio-promo-lead').textContent, /10 listing copies and 3 Listing Upgrades each month.*optional three-item trial/i);
    assert.match(element('upgrade-panel').textContent, /Sign in/);
    element('studio-promo-explore').click();
    assert.equal(element('studio-promo-dialog').open, false);

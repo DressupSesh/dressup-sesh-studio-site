@@ -102,7 +102,7 @@ test('owner promo report displays its conversions and copies the Studio link', a
   assert.equal(report.children.length, 0);
 });
 
-function openLegacyBeta(path, { signedIn = false, profileSaved = true } = {}) {
+function openLegacyBeta(path, { signedIn = false, profileSaved = true, authClientAvailable = true } = {}) {
   const { window, document } = parseHTML(ui('beta/index.html'));
   const redirects = [];
   const calls = [];
@@ -114,12 +114,13 @@ function openLegacyBeta(path, { signedIn = false, profileSaved = true } = {}) {
   };
   const session = signedIn ? { access_token: 'fixture-session' } : null;
   window.DRESSUP_CONFIG = { supabaseUrl: 'https://example.invalid', supabasePublishableKey: 'fixture-key' };
-  window.supabase = { createClient: () => ({
+  const supabase = { createClient: () => ({
     auth: {
       getSession: async () => ({ data: { session } }),
       onAuthStateChange: callback => callback('SIGNED_IN', session),
     },
   }) };
+  if (authClientAvailable) window.supabase = supabase;
   vm.runInNewContext(ui('beta/beta.js'), {
     window, document, URL, URLSearchParams,
     fetch: async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); return { ok: profileSaved }; },
@@ -127,14 +128,14 @@ function openLegacyBeta(path, { signedIn = false, profileSaved = true } = {}) {
   return { redirects, calls, status: () => document.getElementById('legacy-beta-status').textContent };
 }
 
-test('retired Beta links open Studio and keep their existing campaign source', () => {
-  const direct = openLegacyBeta('/beta/');
-  assert.deepEqual(direct.redirects, ['https://dressupsesh.studio/studio.html']);
+test('retired Beta links open Studio signup and keep their existing campaign source', () => {
+  const direct = openLegacyBeta('/beta/', { authClientAvailable: false });
+  assert.deepEqual(direct.redirects, ['https://dressupsesh.studio/studio.html?intent=signup']);
   assert.deepEqual(direct.calls, []);
   const tracked = openLegacyBeta('/beta/?ref=Vintage_Sellers');
-  assert.deepEqual(tracked.redirects, ['https://dressupsesh.studio/studio.html?source=vintage_sellers']);
+  assert.deepEqual(tracked.redirects, ['https://dressupsesh.studio/studio.html?intent=signup&source=vintage_sellers']);
   const promo = openLegacyBeta('/beta/?source=promo-tiktok-20261230&promo=1&next=https://example.invalid');
-  assert.deepEqual(promo.redirects, ['https://dressupsesh.studio/studio.html']);
+  assert.deepEqual(promo.redirects, ['https://dressupsesh.studio/studio.html?intent=signup']);
 });
 
 test('older Beta verification still saves the existing profile exactly once', async () => {
@@ -149,7 +150,7 @@ test('failed Beta verification leaves a recovery message and the Studio link', a
   const result = openLegacyBeta('/beta/?handoff=2b46e5c2-62cb-4d58-8cdf-fc24f6458481', { signedIn: true, profileSaved: false });
   await tick();
   assert.deepEqual(result.redirects, []);
-  assert.match(result.status(), /Open Studio to sign in/);
+  assert.match(result.status(), /Sign in to Studio/);
 });
 
 for (const [page, script] of [
