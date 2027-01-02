@@ -151,3 +151,33 @@ test('failed Beta verification leaves a recovery message and the Studio link', a
   assert.deepEqual(result.redirects, []);
   assert.match(result.status(), /Open Studio to sign in/);
 });
+
+for (const [page, script] of [
+  ['beta-survey.html', 'beta-survey.js'],
+  ['beta/survey/index.html', 'beta/survey/beta-survey.js'],
+]) {
+  test(`${page} opens the Studio plans after recording the feedback decision`, async () => {
+    const { window, document } = parseHTML(ui(page));
+    const navigations = [];
+    const actions = [];
+    window.location = { assign: url => navigations.push(url) };
+    window.DRESSUP_CONFIG = { supabaseUrl: 'https://example.invalid', supabasePublishableKey: 'fixture-key' };
+    window.supabase = { createClient: () => ({
+      auth: { getSession: async () => ({ data: { session: { access_token: 'fixture-session' } } }) },
+    }) };
+    vm.runInNewContext(ui(script), {
+      window, document,
+      fetch: async (_url, options) => {
+        if (options.body) actions.push(JSON.parse(options.body).action);
+        return { ok: true, json: async () => ({ status: { feedback_available: true, survey_state: 'submitted' } }) };
+      },
+    });
+
+    await tick();
+    assert.equal(document.getElementById('decision-card').hidden, false);
+    document.getElementById('continue-beta').click();
+    await tick();
+    assert.deepEqual(actions, ['continue']);
+    assert.deepEqual(navigations, ['/?view=landing#plans']);
+  });
+}

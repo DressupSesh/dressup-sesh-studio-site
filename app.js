@@ -73,7 +73,8 @@ const state = {
   editorBaseDisplayWidth: 0,
   editorPanStart: null,
   pendingConfirmationEmail: readSessionValue(PENDING_CONFIRMATION_EMAIL_KEY),
-  pendingAuthAction: requestedAuthIntent === "subscribe" ? "subscribe" : readSessionValue(PENDING_AUTH_ACTION_KEY),
+  pendingAuthAction: requestedAuthIntent === "subscribe" ? "subscribe"
+    : requestedAuthIntent === "signup" ? "" : readSessionValue(PENDING_AUTH_ACTION_KEY),
   checkoutContinuing: false
 };
 
@@ -2232,7 +2233,10 @@ $("#studio-promo-signin").addEventListener("click", () => {
 $("#auth-signin-instead").addEventListener("click", () => openAuthDialog());
 
 elements.gateSignIn.addEventListener("click", () => openAuthDialog());
-elements.gateCreate.addEventListener("click", event => { event.preventDefault(); openAuthDialog(); const newPhoneAccount=document.querySelector("#phone-login [data-new]"); if(newPhoneAccount)newPhoneAccount.checked=true; });
+elements.gateCreate.addEventListener("click", event => {
+  event.preventDefault();
+  openAuthDialog("signup");
+});
 
 elements.authButton.addEventListener("click", async () => {
   if (state.session && supabase) {
@@ -2536,7 +2540,9 @@ document.getElementById('activate-studio-trial').addEventListener('click',async 
 const initialTab=new URLSearchParams(location.search).get('tab');
 if (studioTabs.includes(initialTab)) document.querySelector('[data-tab="'+initialTab+'"]').click();
 if (!state.session && requestedAuthIntent !== "pro") {
-  if (!promoEntry || requestedAuthIntent === "signin" || requestedAuthIntent === "subscribe") {
+  if (requestedAuthIntent === "signup") {
+    openAuthDialog("signup");
+  } else if (!promoEntry || requestedAuthIntent === "signin" || requestedAuthIntent === "subscribe") {
     openAuthDialog();
   } else if (!readSessionValue(PROMO_SEEN_KEY) && !elements.authDialog.open) {
     openPromoPrompt();
