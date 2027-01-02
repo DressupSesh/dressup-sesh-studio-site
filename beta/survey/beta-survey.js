@@ -11,6 +11,7 @@
   let busy = false;
   let alreadySubscribed = false;
   const studioUrl = '/studio.html';
+  const studioPlansUrl = '/?view=landing#plans';
   function showThanks() { show(alreadySubscribed ? 'paid-thanks-card' : 'decision-card'); }
   const referralSources = new Set(['poshmark', 'instagram', 'tiktok', 'pinterest', 'youtube', 'facebook', 'linkedin', 'search', 'friend', 'event', 'other']);
 
@@ -79,9 +80,9 @@
     catch (error) { setError(error.message); $('#skip-survey').disabled = false; busy = false; }
   });
   $('#continue-beta').addEventListener('click', async () => {
-    if (busy) return; busy = true; $('#continue-beta').disabled = true; $('#continue-beta').textContent = 'Opening checkout…';
-    try { await invoke('continue'); window.location.assign(`${studioUrl}?intent=subscribe`); }
-    catch (error) { window.alert(error.message); $('#continue-beta').disabled = false; $('#continue-beta').innerHTML = 'Continue to secure checkout <span>→</span>'; busy = false; }
+    if (busy) return; busy = true; $('#continue-beta').disabled = true; $('#continue-beta').textContent = 'Opening plans…';
+    try { await invoke('continue'); window.location.assign(studioPlansUrl); }
+    catch (error) { window.alert(error.message); $('#continue-beta').disabled = false; $('#continue-beta').textContent = 'View Studio membership'; busy = false; }
   });
   $('#no-thanks').addEventListener('click', async () => {
     if (busy) return; busy = true; $('#no-thanks').disabled = true;

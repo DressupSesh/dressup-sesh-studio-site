@@ -101,3 +101,84 @@ test('owner promo report displays its conversions and copies the Studio link', a
   window.dispatchEvent(new window.Event('studio:admin-locked'));
   assert.equal(report.children.length, 0);
 });
+
+function openLegacyBeta(path, { signedIn = false, profileSaved = true, authClientAvailable = true } = {}) {
+  const { window, document } = parseHTML(ui('beta/index.html'));
+  const redirects = [];
+  const calls = [];
+  const location = new URL(path, 'https://dressupsesh.studio');
+  window.location = {
+    origin: location.origin,
+    search: location.search,
+    replace: url => redirects.push(url),
+  };
+  const session = signedIn ? { access_token: 'fixture-session' } : null;
+  window.DRESSUP_CONFIG = { supabaseUrl: 'https://example.invalid', supabasePublishableKey: 'fixture-key' };
+  const supabase = { createClient: () => ({
+    auth: {
+      getSession: async () => ({ data: { session } }),
+      onAuthStateChange: callback => callback('SIGNED_IN', session),
+    },
+  }) };
+  if (authClientAvailable) window.supabase = supabase;
+  vm.runInNewContext(ui('beta/beta.js'), {
+    window, document, URL, URLSearchParams,
+    fetch: async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); return { ok: profileSaved }; },
+  });
+  return { redirects, calls, status: () => document.getElementById('legacy-beta-status').textContent };
+}
+
+test('retired Beta links open Studio signup and keep their existing campaign source', () => {
+  const direct = openLegacyBeta('/beta/', { authClientAvailable: false });
+  assert.deepEqual(direct.redirects, ['https://dressupsesh.studio/studio.html?intent=signup']);
+  assert.deepEqual(direct.calls, []);
+  const tracked = openLegacyBeta('/beta/?ref=Vintage_Sellers');
+  assert.deepEqual(tracked.redirects, ['https://dressupsesh.studio/studio.html?intent=signup&source=vintage_sellers']);
+  const promo = openLegacyBeta('/beta/?source=promo-tiktok-20261230&promo=1&next=https://example.invalid');
+  assert.deepEqual(promo.redirects, ['https://dressupsesh.studio/studio.html?intent=signup']);
+});
+
+test('older Beta verification still saves the existing profile exactly once', async () => {
+  const handoff = '2b46e5c2-62cb-4d58-8cdf-fc24f6458481';
+  const result = openLegacyBeta(`/beta/?handoff=${handoff}`, { signedIn: true });
+  await tick();
+  assert.deepEqual(result.calls, [{ url: 'https://example.invalid/functions/v1/save-beta-profile', body: { handoff } }]);
+  assert.deepEqual(result.redirects, ['/?beta=welcome']);
+});
+
+test('failed Beta verification leaves a recovery message and the Studio link', async () => {
+  const result = openLegacyBeta('/beta/?handoff=2b46e5c2-62cb-4d58-8cdf-fc24f6458481', { signedIn: true, profileSaved: false });
+  await tick();
+  assert.deepEqual(result.redirects, []);
+  assert.match(result.status(), /Sign in to Studio/);
+});
+
+for (const [page, script] of [
+  ['beta-survey.html', 'beta-survey.js'],
+  ['beta/survey/index.html', 'beta/survey/beta-survey.js'],
+]) {
+  test(`${page} opens the Studio plans after recording the feedback decision`, async () => {
+    const { window, document } = parseHTML(ui(page));
+    const navigations = [];
+    const actions = [];
+    window.location = { assign: url => navigations.push(url) };
+    window.DRESSUP_CONFIG = { supabaseUrl: 'https://example.invalid', supabasePublishableKey: 'fixture-key' };
+    window.supabase = { createClient: () => ({
+      auth: { getSession: async () => ({ data: { session: { access_token: 'fixture-session' } } }) },
+    }) };
+    vm.runInNewContext(ui(script), {
+      window, document,
+      fetch: async (_url, options) => {
+        if (options.body) actions.push(JSON.parse(options.body).action);
+        return { ok: true, json: async () => ({ status: { feedback_available: true, survey_state: 'submitted' } }) };
+      },
+    });
+
+    await tick();
+    assert.equal(document.getElementById('decision-card').hidden, false);
+    document.getElementById('continue-beta').click();
+    await tick();
+    assert.deepEqual(actions, ['continue']);
+    assert.deepEqual(navigations, ['/?view=landing#plans']);
+  });
+}

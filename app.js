@@ -9,7 +9,6 @@ const configured = Boolean(config.supabaseUrl && config.supabasePublishableKey);
 const supabase = configured ? await getClient() : null;
 const PENDING_AUTH_ACTION_KEY = "dressupSeshPendingAuthAction";
 const PENDING_CONFIRMATION_EMAIL_KEY = "dressupSeshPendingConfirmationEmail";
-const PROMO_SEEN_KEY = "dressupSeshPromoSeen";
 const entryParams = new URLSearchParams(window.location.search);
 const promoEntry = entryParams.get("promo") === "1";
 const incomingPromoSource = (entryParams.get("source") || entryParams.get("ref") || "").toLowerCase();
@@ -73,7 +72,8 @@ const state = {
   editorBaseDisplayWidth: 0,
   editorPanStart: null,
   pendingConfirmationEmail: readSessionValue(PENDING_CONFIRMATION_EMAIL_KEY),
-  pendingAuthAction: requestedAuthIntent === "subscribe" ? "subscribe" : readSessionValue(PENDING_AUTH_ACTION_KEY),
+  pendingAuthAction: requestedAuthIntent === "subscribe" ? "subscribe"
+    : requestedAuthIntent === "signup" ? "" : readSessionValue(PENDING_AUTH_ACTION_KEY),
   checkoutContinuing: false
 };
 
@@ -289,7 +289,7 @@ function renderBilling(access = state.access) {
     ? `Includes saved trial credits: ${bonusBackground} photo cleanup${copyRemaining === "Unlimited" ? "" : `, ${bonusCopy} copy`} and ${bonusCreative} creative.`
     : "";
 
-  elements.billingPlanTitle.textContent = owner ? "Studio Owner" : suspended ? "Membership refunded" : paid ? "Private Beta" : "Free Studio Trial";
+  elements.billingPlanTitle.textContent = owner ? "Studio Owner" : suspended ? "Membership refunded" : paid ? "Studio membership" : "Studio Free";
   elements.billingSummary.textContent = owner
     ? "Unlimited Studio access is active."
     : suspended
@@ -297,8 +297,8 @@ function renderBilling(access = state.access) {
     : paid
       ? access.cancel_at_period_end
         ? `Your plan remains active through ${formatBillingDate(access.current_period_end)}.`
-        : copyRemaining === "Unlimited" ? "Your membership includes unlimited listing copy every month, plus your photo cleanup and creative image allowances." : "Your monthly credits are designed for 20 items+; your mix depends on how you use them."
-      : "Three free listings share 15 photo cleanups, 3 copy generations and 3 creative images.";
+        : copyRemaining === "Unlimited" ? "Your membership includes unlimited listing copy every month, plus your photo cleanup and creative image allowances." : "Your remaining credits are shown below."
+      : "Your free account includes 10 listing copies and 3 Listing Upgrades each month. The one-time trial gives you access to the full workflow for three items.";
   elements.billingSubscribe.classList.toggle("hidden", owner || paid);
   elements.billingAddCredits.classList.toggle("hidden", owner || !paid);
   elements.billingManage.classList.toggle("hidden", owner || (!paid && !(suspended && ["active", "trialing"].includes(access.subscription_status))));
@@ -707,7 +707,7 @@ async function refreshSession(session) {
   }
   elements.gateMessage.textContent = session && !access
     ? "We couldn’t verify this account. Please sign in again."
-    : "Try three complete items free, or sign in to continue.";
+    : "Create a free account or sign in to continue.";
   if (configured) $("#connection-copy").textContent = state.session ? "Studio ready" : "Sign in required";
   render();
   window.dispatchEvent(new CustomEvent("studio:session", {detail:{session:state.session}}));
@@ -832,7 +832,7 @@ if (billingReturn && state.session) {
   } else {
     const successMessage = billingReturn === "credits-success"
       ? "Payment received. Your 10 creative images are being added now."
-      : "Subscription received. Your Private Beta access is being activated now.";
+      : "Subscription received. Your Studio membership is being activated.";
     openBilling(successMessage);
     for (const delay of [500, 1200, 2400]) {
       await new Promise((resolve) => setTimeout(resolve, delay));
@@ -843,7 +843,7 @@ if (billingReturn && state.session) {
     elements.billingMessage.textContent = billingReturn === "credits-success"
       ? "Your creative pack is ready."
       : state.access?.paid
-        ? "Your Private Beta plan is active."
+        ? "Your Studio membership is active."
         : successMessage;
     const cleanUrl = new URL(window.location.href);
     cleanUrl.searchParams.delete("billing");
@@ -2214,7 +2214,6 @@ function openAuthDialog(action) {
 
 function openPromoPrompt() {
   const dialog = $("#studio-promo-dialog");
-  writeSessionValue(PROMO_SEEN_KEY, "1");
   if (!dialog.open) dialog.showModal();
 }
 
@@ -2232,7 +2231,10 @@ $("#studio-promo-signin").addEventListener("click", () => {
 $("#auth-signin-instead").addEventListener("click", () => openAuthDialog());
 
 elements.gateSignIn.addEventListener("click", () => openAuthDialog());
-elements.gateCreate.addEventListener("click", event => { event.preventDefault(); openAuthDialog(); const newPhoneAccount=document.querySelector("#phone-login [data-new]"); if(newPhoneAccount)newPhoneAccount.checked=true; });
+elements.gateCreate.addEventListener("click", event => {
+  event.preventDefault();
+  openAuthDialog("signup");
+});
 
 elements.authButton.addEventListener("click", async () => {
   if (state.session && supabase) {
@@ -2296,7 +2298,7 @@ $$('[data-open-plan]').forEach((button) => button.addEventListener("click", () =
   }
   if (action === "credits") {
     if (!state.access?.paid) {
-      openBilling("Creative packs are available with an active Private Beta subscription.");
+      openBilling("Creative packs are available with an active Studio membership.");
       return;
     }
     void beginCheckout("create-credit-checkout-session", button);
@@ -2483,7 +2485,15 @@ if (state.pendingConfirmationEmail) {
   elements.authEmail.value = state.pendingConfirmationEmail;
   elements.resendButton.classList.remove("hidden");
 }
-if (requestedAuthIntent === "signin" && !state.session) openAuthDialog();
+if (!state.session && requestedAuthIntent !== "pro" && !elements.authDialog.open) {
+  if (requestedAuthIntent === "signup") {
+    openAuthDialog("signup");
+  } else if (!promoEntry || requestedAuthIntent === "signin" || requestedAuthIntent === "subscribe") {
+    openAuthDialog();
+  } else {
+    openPromoPrompt();
+  }
+}
 render();
 
 
@@ -2535,13 +2545,6 @@ document.getElementById('activate-studio-trial').addEventListener('click',async 
 });
 const initialTab=new URLSearchParams(location.search).get('tab');
 if (studioTabs.includes(initialTab)) document.querySelector('[data-tab="'+initialTab+'"]').click();
-if (!state.session && requestedAuthIntent !== "pro") {
-  if (!promoEntry || requestedAuthIntent === "signin" || requestedAuthIntent === "subscribe") {
-    openAuthDialog();
-  } else if (!readSessionValue(PROMO_SEEN_KEY) && !elements.authDialog.open) {
-    openPromoPrompt();
-  }
-}
 
 function copyDraftKey(){return `studio-monthly-copy:${state.session?.user.id}:${state.clientItemId}`;}
 function readCopyDraft(){try{return localStorage.getItem(copyDraftKey());}catch{return null;}}
